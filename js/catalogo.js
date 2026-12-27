@@ -1,5 +1,5 @@
 // Catálogos externos. buscar() devuelve candidatos y detalle() los datos objetivos para la ficha.
-//  Pantalla: TMDB (con clave) o Wikipedia + TVMaze (sin cuenta)   Juegos: Wikipedia/Wikidata + Steam (con intermediario)
+//  Pantalla: TMDB (con clave) o Wikipedia + TVMaze (sin cuenta)   Juegos: IGDB y Steam (con intermediario) o Wikipedia/Wikidata (sin cuenta)
 //  Lectura: Open Library + AniList
 import { norm } from './modelo.js';
 
@@ -8,6 +8,7 @@ let pedir = (...a) => fetch(...a);
 export function configurar(c, f) { claves = c || {}; if (f) pedir = f; }
 export const hayTMDB = () => !!claves.tmdb;
 export const hayPuente = () => !!(claves.puente && claves.puenteClave);
+export const hayIGDB = () => hayPuente() && !!claves.igdb;
 
 // Una petición tras otra por servidor, con pausa: Wikipedia y AniList cortan a quien va demasiado rápido.
 const PAUSA = { 'en.wikipedia.org': 250, 'es.wikipedia.org': 250, 'www.wikidata.org': 200, 'graphql.anilist.co': 700 };
@@ -44,7 +45,8 @@ const GENEROS = {
   action: 'Acción', adventure: 'Aventura', comedy: 'Comedia', drama: 'Drama', fantasy: 'Fantasía', horror: 'Terror', mystery: 'Misterio', romance: 'Romance', psychological: 'Psicológico', 'sci fi': 'Ciencia ficción', 'science fiction': 'Ciencia ficción', 'science-fiction': 'Ciencia ficción',
   'slice of life': 'Recuentos de la vida', sports: 'Deportes', supernatural: 'Sobrenatural', thriller: 'Suspense', suspenso: 'Suspense', crime: 'Crimen', music: 'Música', mecha: 'Mecha', 'mahou shoujo': 'Magical girl', family: 'Familiar', children: 'Infantil', history: 'Histórico', 'historical fiction': 'Histórico', war: 'Bélico', western: 'Wéstern', anime: 'Animación', animation: 'Animación', espionage: 'Espionaje', medical: 'Médico', legal: 'Judicial', nature: 'Naturaleza',
   'action adventure': ['Acción', 'Aventura'], 'accion y aventura': ['Acción', 'Aventura'], 'action & adventure': ['Acción', 'Aventura'], 'sci fi fantasy': ['Ciencia ficción', 'Fantasía'], 'war politics': ['Bélico', 'Política'], 'pelicula de tv': [], kids: 'Infantil', soap: 'Telenovela', talk: 'Entrevistas', news: 'Actualidad', historia: 'Histórico', belica: 'Bélico', crimen: 'Crimen', familia: 'Familiar',
-  indie: 'Indie', casual: 'Casual', strategy: 'Estrategia', simulation: 'Simulación', racing: 'Carreras', rpg: 'Rol', 'free to play': [], 'early access': [], 'free to play ': [], 'massively multiplayer': 'Multijugador masivo', simuladores: 'Simulación', simulacion: 'Simulación', rol: 'Rol', 'acceso anticipado': [], 'graphic novels': 'Novela gráfica', 'comics graphic novels': 'Novela gráfica', poetry: 'Poesía', biography: 'Biografía', philosophy: 'Filosofía', dystopias: 'Distopía', fiction: [],
+  'role playing rpg': 'RPG', shooter: 'Shooter', platform: 'Plataformas', puzzle: 'Puzle', simulator: 'Simulación', sport: 'Deportes', fighting: 'Lucha', tactical: 'Táctico', 'hack and slash beat em up': 'Hack and slash', 'real time strategy rts': 'Estrategia', 'turn based strategy tbs': 'Estrategia', 'point and click': 'Point and click', 'visual novel': 'Novela visual', 'card board game': 'Card Game', 'quiz trivia': 'Preguntas', moba: 'MOBA', arcade: 'Arcade', pinball: 'Pinball', survival: 'Supervivencia', stealth: 'Sigilo', sandbox: 'Sandbox', 'open world': 'Open World',
+  indie: 'Indie', casual: 'Casual', strategy: 'Estrategia', simulation: 'Simulación', racing: 'Carreras', rpg: 'RPG', 'free to play': [], 'early access': [], 'free to play ': [], 'massively multiplayer': 'Multijugador masivo', simuladores: 'Simulación', simulacion: 'Simulación', rol: 'RPG', 'acceso anticipado': [], 'graphic novels': 'Novela gráfica', 'comics graphic novels': 'Novela gráfica', poetry: 'Poesía', biography: 'Biografía', philosophy: 'Filosofía', dystopias: 'Distopía', fiction: [],
 };
 export function traducir(lista) {
   const out = [];
@@ -170,6 +172,39 @@ async function wikiDetalle(c) {
   };
 }
 
+// ---------- IGDB (a través del intermediario) ----------
+const caratula = (x, t = 'cover_big_2x') => (x && x.image_id ? `https://images.igdb.com/igdb/image/upload/t_${t}/${x.image_id}.jpg` : null);
+const anioUnix = (s) => (s ? new Date(s * 1000).getUTCFullYear() : null);
+const RESTO = new Set([1, 2, 3, 5, 6, 7, 12, 13, 14]); // añadidos, paquetes, mods, episodios y actualizaciones: van detrás del juego
+async function igdbBuscar(q) {
+  return (await puente('/igdb/buscar', { q })).map((g, i) => {
+    const otros = (g.alternative_names || []).map((a) => a.name), alt = otros.sort((a, b) => parecido(q, b) - parecido(q, a))[0], votos = g.total_rating_count || 0;
+    return { fuente: 'igdb', id: g.id, titulo: g.name, tituloAlt: alt && parecido(q, alt) > parecido(q, g.name) ? alt : null, anio: anioUnix(g.first_release_date), tipo: 'juego', portada: caratula(g.cover, 'cover_big'), votos, peso: 1.1 + Math.min(0.4, Math.log10(1 + votos) / 8) - i * 0.01 - (RESTO.has(g.game_type) ? 1 : 0) };
+  });
+}
+// IGDB solo está en inglés. La sinopsis en español sale de Steam o de la Wikipedia, enlazadas por su identificador y no por el título.
+async function enEspanol(slug) {
+  const j = await wdata({ action: 'query', list: 'search', srlimit: '1', srsearch: `haswbstatement:P5794=${slug}` }), id = j.query.search[0] && j.query.search[0].title;
+  if (!id) return {};
+  const e = (await wdata({ action: 'wbgetentities', ids: id, props: 'labels|sitelinks', languages: 'es', sitefilter: 'eswiki' })).entities[id], w = e.sitelinks && e.sitelinks.eswiki;
+  const x = w ? await wiki('es', { action: 'query', titles: w.title, prop: 'extracts', exintro: '1', explaintext: '1', exsentences: '3' }) : null;
+  return { titulo: (e.labels && e.labels.es && e.labels.es.value) || null, sinopsis: (x && x.query.pages[0].extract) || null };
+}
+async function igdbDetalle(c) {
+  const [g] = await puente('/igdb/detalle', { id: c.id });
+  if (!g) throw new Error('IGDB ya no tiene este juego.');
+  const tienda = (g.websites || []).map((w) => /store\.steampowered\.com\/app\/(\d+)/.exec(w.url || '')).find(Boolean), ext = (g.external_games || []).find((x) => x.external_game_source === 1 && /^\d+$/.test(x.uid || ''));
+  const steam = tienda ? +tienda[1] : ext ? +ext.uid : null;
+  const [es, st] = (await Promise.allSettled([enEspanol(g.slug), steam ? steamDetalle({ id: steam }) : null])).map((x) => x.value || {});
+  const nombres = (l) => (l || []).map((x) => x.name), temas = nombres(g.themes).filter((t) => /^(action|horror|survival|stealth|sandbox|open world|fantasy|science fiction)$/i.test(t));
+  const cara = caratula(g.cover), saga = nombres(g.collections)[0] || nombres(g.franchises)[0] || null, fondo = (g.artworks || [])[0] || (g.screenshots || [])[0];
+  return {
+    titulo: g.name, tituloAlt: alternativo(g.name, es.titulo), tipo: 'juego', anioObra: anioUnix(g.first_release_date), sinopsis: st.sinopsis || es.sinopsis || g.summary || null,
+    generos: traducir([...nombres(g.genres), ...temas]).slice(0, 6), creadores: (g.involved_companies || []).filter((x) => x.developer && x.company).map((x) => x.company.name).slice(0, 2), saga, precioOriginal: st.precioOriginal ?? null, steam,
+    portada: cara || st.portada || c.portada || null, portadas: [cara, ...(st.portadas || [])].filter(Boolean), fondo: caratula(fondo, '1080p') || st.fondo || null, partes: [],
+  };
+}
+
 // ---------- Steam (a través del intermediario) ----------
 async function steamBuscar(q) {
   const j = await puente('/steam/buscar', { q });
@@ -234,10 +269,15 @@ const cola = new Map();
 export async function buscar(titulo, { rama, tipo } = {}) {
   const q = titulo.trim();
   if (q.length < 2) return { resultados: [], avisos: [] };
-  const clave = `${rama}|${tipo}|${norm(q)}|${hayTMDB()}|${hayPuente()}`;
+  const clave = `${rama}|${tipo}|${norm(q)}|${hayTMDB()}|${hayPuente()}|${hayIGDB()}`;
   if (cola.has(clave)) return cola.get(clave);
   const t = [];
-  if (!rama || rama === 'juegos') { t.push(wikiBuscar(q, 'juegos')); if (hayPuente()) t.push(steamBuscar(q)); }
+  if (!rama || rama === 'juegos') {
+    if (hayIGDB()) { // Wikipedia queda de reserva: solo si IGDB falla o no tiene nada parecido
+      const i = igdbBuscar(q), w = () => wikiBuscar(q, 'juegos');
+      t.push(i, i.then((l) => (l.some((x) => Math.max(parecido(q, x.titulo), parecido(q, x.tituloAlt)) > 0.75) ? [] : w()), w));
+    } else t.push(wikiBuscar(q, 'juegos'));
+    if (hayPuente()) t.push(steamBuscar(q)); }
   if (!rama || rama === 'pantalla') {
     if (hayTMDB()) t.push(tmdbBuscar(q, tipo));
     else { t.push(wikiBuscar(q, 'pantalla')); if (!tipo || tipo !== 'pelicula') t.push(mazeBuscar(q)); if (tipo === 'anime') t.push(aniBuscar(q, 'ANIME')); }
@@ -250,16 +290,16 @@ export async function buscar(titulo, { rama, tipo } = {}) {
   todos.sort((a, b) => b.valor - a.valor);
   const vistos = new Set(), resultados = [];
   for (const c of todos) {
-    const k = `${norm(c.titulo)}|${c.tipo === 'juego' ? 'juego' : c.fuente === 'tvmaze' || c.fuente === 'wikidata' ? c.tipo + c.anio : c.tipo + c.id}`;
+    const k = `${norm(c.titulo)}|${c.fuente === 'igdb' ? `igdb${c.anio}` : c.tipo === 'juego' ? 'juego' : c.fuente === 'tvmaze' || c.fuente === 'wikidata' ? c.tipo + c.anio : c.tipo + c.id}`;
     if (vistos.has(k)) continue;
-    vistos.add(k); resultados.push(c);
+    vistos.add(k); if (c.fuente === 'igdb') vistos.add(`${norm(c.titulo)}|juego`); resultados.push(c); // un remake con el mismo nombre sale aparte
   }
   const salida = { resultados: resultados.slice(0, 14), avisos };
   if (!avisos.length) { cola.set(clave, salida); if (cola.size > 80) cola.delete(cola.keys().next().value); }
   return salida;
 }
 export async function detalle(c) {
-  const f = { 'tmdb-tv': tmdbDetalle, 'tmdb-peli': tmdbDetalle, wikidata: wikiDetalle, steam: steamDetalle, tvmaze: mazeDetalle, anilist: aniDetalle, openlibrary: libroDetalle }[c.fuente];
+  const f = { 'tmdb-tv': tmdbDetalle, 'tmdb-peli': tmdbDetalle, wikidata: wikiDetalle, igdb: igdbDetalle, steam: steamDetalle, tvmaze: mazeDetalle, anilist: aniDetalle, openlibrary: libroDetalle }[c.fuente];
   const d = await f(c);
   return { ...d, fuente: { cat: c.fuente, id: c.id, ...(d.steam ? { steam: d.steam } : {}) } };
 }
