@@ -1,6 +1,7 @@
 import { D, local, sync, guardarConfig, guardarVarios, guardarItem, conectar, desconectar, sincronizar } from '../estado.js';
-import { RAMAS, nuevoId, nuevoItem, nuevoPase, horasDe, norm } from '../modelo.js';
-import { probarTMDB, puente, hayTMDB, hayPuente, parecido, configurar } from '../catalogo.js';
+import { RAMAS, nuevoId, nuevoItem, nuevoPase } from '../modelo.js';
+import { probarTMDB, puente, hayTMDB, hayPuente, configurar } from '../catalogo.js';
+import { compararSteam, mejoraLogros } from '../calculos.js';
 import { importarMediaLog, crearCopia, restaurarCopia } from '../copia.js';
 import { html, poner, $, $$, ico, plural, nf, dur, aviso, confirmar, descargar, acciones, hoy, dialogo } from '../ui.js';
 
@@ -11,13 +12,9 @@ const enl = (u, t) => html`<a href="${u}" target="_blank" rel="noopener noreferr
 async function traerSteam() {
   const j = await puente('/steam/horas'), g = (j.response && j.response.games) || [];
   if (!g.length) throw new Error('Steam no devuelve juegos. Revisa que en tu perfil los «detalles de los juegos» sean públicos.');
-  const mios = D.items.filter((i) => i.rama === 'juegos'), usados = new Set(), cambios = [], nuevos = [];
-  for (const s of g) {
-    const h = Math.round((s.playtime_forever / 60) * 10) / 10, it = mios.find((i) => i.fuente && (i.fuente.steam === s.appid || (i.fuente.cat === 'steam' && i.fuente.id === s.appid))) || mios.find((i) => !usados.has(i.id) && (norm(i.titulo) === norm(s.name) || parecido(i.titulo, s.name) > 0.94));
-    if (it) { usados.add(it.id); it._steam = s.appid; if (h - horasDe(it) > 0.1) cambios.push({ it, h, antes: horasDe(it) }); } else if (h >= 1) nuevos.push({ s, h });
-  }
-  const conocidos = mios.filter((i) => i._steam).map((i) => { const id = i._steam; delete i._steam; return [i, id]; });
-  return { cambios, nuevos: nuevos.sort((a, b) => b.h - a.h), conocidos };
+  const r = compararSteam(D.items, g);
+  if (r.bases.length) { r.bases.forEach((x) => { x.it.steamHoras = x.steam; }); guardarVarios(r.bases.map((x) => x.it)); }
+  return r;
 }
 async function dialogoSteam() {
   const { d, fin } = dialogo({ titulo: 'Horas y logros de Steam', cuerpo: html`<div class="carga"></div><p class="sec">Leyendo tu biblioteca de Steam…</p>`, pie: html`<button class="b-ac" data-ok hidden>Aplicar lo marcado</button>` }), c = $('.d-cuerpo', d);
@@ -25,18 +22,18 @@ async function dialogoSteam() {
     const r = await traerSteam(), logros = [];
     for (let i = 0; i < r.conocidos.length && d.isConnected; i += 6) {
       poner(c, html`<div class="progreso"><i style="width:${(100 * i) / r.conocidos.length}%"></i></div><p class="sec">Logros: ${i} de ${r.conocidos.length}</p>`);
-      await Promise.all(r.conocidos.slice(i, i + 6).map(async ([it, id]) => { try { const a = (await puente('/steam/logros', { id })).playerstats.achievements; if (a && a.length) { const p = Math.round((100 * a.filter((x) => x.achieved).length) / a.length); if (p !== it.logros) logros.push({ it, p }); } } catch { /* juego sin logros */ } }));
+      await Promise.all(r.conocidos.slice(i, i + 6).map(async ([it, id]) => { try { const a = (await puente('/steam/logros', { id })).playerstats.achievements; if (a && a.length) { const p = Math.round((100 * a.filter((x) => x.achieved).length) / a.length); if (mejoraLogros(it, p)) logros.push({ it, p }); } } catch { /* juego sin logros */ } }));
     }
     if (!d.isConnected) return;
     if (!r.cambios.length && !r.nuevos.length && !logros.length) { poner(c, html`<p>Todo está al día con Steam.</p>`); return; }
     const bloque = (t, p, l) => (l.length ? html`<section class="crl"><h3>${t}</h3><p class="sec peq">${p}</p>${l}</section>` : ''), ck = (k, i, si, a, b) => html`<label class="check"><input type="checkbox" data-k="${k}" data-i="${i}" ${si ? html`checked` : ''}><span>${a} <span class="sec">${b}</span></span></label>`;
-    poner(c, html`${bloque('Horas nuevas', 'La diferencia se suma a tu última partida.', r.cambios.map((x, i) => ck('h', i, true, x.it.titulo, `${dur(x.antes)} → ${dur(x.h)}`)))}${bloque('Logros', 'Porcentaje conseguido en Steam.', logros.map((x, i) => ck('l', i, true, x.it.titulo, `${x.it.logros == null ? 'sin dato' : `${nf(x.it.logros, 0)} %`} → ${x.p} %`)))}${bloque('En Steam y no aquí', 'Se añaden como «En pausa» y sin fechas.', r.nuevos.map((x, i) => ck('n', i, false, x.s.name, dur(x.h))))}`);
+    poner(c, html`${bloque('Horas nuevas', 'Lo jugado en Steam que aún no tenías se suma a tu última partida.', r.cambios.map((x, i) => ck('h', i, true, x.it.titulo, `${dur(x.antes)} → ${dur(x.h)}`)))}${bloque('Logros', 'Porcentaje conseguido en Steam.', logros.map((x, i) => ck('l', i, true, x.it.titulo, `${x.it.logros == null ? 'sin dato' : `${nf(x.it.logros, 0)} %`} → ${x.p} %`)))}${bloque('En Steam y no aquí', 'Se añaden como «En pausa» y sin fechas.', r.nuevos.map((x, i) => ck('n', i, false, x.s.name, dur(x.h))))}`);
     const ok = $('[data-ok]', d); ok.hidden = false;
     ok.onclick = () => {
       const m = (k) => $$(`[data-k=${k}]:checked`, d).map((x) => +x.dataset.i), t = new Set();
-      m('h').forEach((i) => { const { it, h, antes } = r.cambios[i]; if (!it.pases.length) it.pases.push(nuevoPase()); const p = it.pases[it.pases.length - 1]; p.horas = Math.round(((p.horas || 0) + h - antes) * 10) / 10; t.add(it); });
+      m('h').forEach((i) => { const { it, h, antes, steam } = r.cambios[i]; it.steamHoras = steam; if (!it.pases.length) it.pases.push(nuevoPase()); const p = it.pases[it.pases.length - 1]; p.horas = Math.round(((p.horas || 0) + h - antes) * 10) / 10; t.add(it); });
       m('l').forEach((i) => { logros[i].it.logros = logros[i].p; t.add(logros[i].it); }); if (t.size) guardarVarios([...t]);
-      const n = m('n'); n.forEach((i) => { const { s, h } = r.nuevos[i], cdn = `https://cdn.cloudflare.steamstatic.com/steam/apps/${s.appid}`; guardarItem(nuevoItem('juego', { titulo: s.name, estado: 'pausa', plataforma: 'Steam', portada: `${cdn}/library_600x900.jpg`, fondo: `${cdn}/library_hero.jpg`, pases: [nuevoPase({ horas: h, anio: s.rtime_last_played ? new Date(s.rtime_last_played * 1000).getFullYear() : null })] })); });
+      const n = m('n'); n.forEach((i) => { const { s, h } = r.nuevos[i], cdn = `https://cdn.cloudflare.steamstatic.com/steam/apps/${s.appid}`; guardarItem(nuevoItem('juego', { titulo: s.name, estado: 'pausa', plataforma: 'Steam', steamHoras: h, portada: `${cdn}/library_600x900.jpg`, fondo: `${cdn}/library_hero.jpg`, pases: [nuevoPase({ horas: h, anio: s.rtime_last_played ? new Date(s.rtime_last_played * 1000).getFullYear() : null })] })); });
       fin(); aviso(`${plural(t.size + n.length, 'juego actualizado', 'juegos actualizados')}`);
     };
   } catch (e) { if (d.isConnected) poner(c, html`<p>${e.message}</p>`); }
