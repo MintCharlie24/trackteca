@@ -1,5 +1,6 @@
 // Cálculos de estadísticas. Funciones puras.
-import { eventosDe, repartirHoras, horasDe, notaDe, terminado, anioEvento, aniosDe } from './modelo.js';
+import { eventosDe, repartirHoras, horasDe, notaDe, terminado, anioEvento, aniosDe, norm } from './modelo.js';
+import { parecido } from './catalogo.js';
 
 export const suma = (l) => l.reduce((a, b) => a + b, 0);
 export const media = (l) => (l.length ? suma(l) / l.length : null);
@@ -56,3 +57,22 @@ export function resumenAnual(items, a, config, hoy) {
     mejores: activos.filter((i) => nt(i) != null).sort((x, y) => nt(y) - nt(x)).slice(0, 5), dedicados: [...horas].sort((x, y) => y[1] - x[1]).slice(0, 5), media: media(activos.map(nt).filter((n) => n != null)), genero: (agrupar(activos, (i) => i.generos)[0] || [])[0], mes, racha: rachas(cuenta, hoy).mejor,
   };
 }
+
+// Steam frente a tus fichas. Solo mira juegos de Steam o PC, nunca baja nada y recuerda la última lectura
+// (it.steamHoras) para sumar únicamente lo jugado desde entonces: así conviven las horas de otra cuenta.
+export function compararSteam(items, juegos) {
+  const mios = items.filter((i) => i.rama === 'juegos'), usados = new Set(), r = { cambios: [], nuevos: [], conocidos: [], bases: [] };
+  for (const s of juegos) {
+    const h = Math.round((s.playtime_forever / 60) * 10) / 10, libres = mios.filter((i) => !usados.has(i.id));
+    const it = libres.find((i) => i.fuente && (i.fuente.steam === s.appid || (i.fuente.cat === 'steam' && i.fuente.id === s.appid))) || libres.find((i) => norm(i.titulo) === norm(s.name) || parecido(i.titulo, s.name) > 0.94);
+    if (!it) { if (h >= 1) r.nuevos.push({ s, h }); continue; }
+    usados.add(it.id);
+    if (it.plataforma && !/steam|^pc$/i.test(it.plataforma)) continue;
+    r.conocidos.push([it, s.appid]);
+    const antes = horasDe(it), suma = it.steamHoras == null ? h - antes : h - it.steamHoras;
+    if (suma > 0.05) r.cambios.push({ it, steam: h, antes, h: Math.round((antes + suma) * 10) / 10 }); else if (it.steamHoras == null) r.bases.push({ it, steam: h });
+  }
+  r.nuevos.sort((a, b) => b.h - a.h);
+  return r;
+}
+export const mejoraLogros = (it, p) => p > (it.logros ?? 0);
