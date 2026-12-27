@@ -1,7 +1,7 @@
 // Gráficos en SVG y HTML, sin librerías. Cada uno tiene también su versión en tabla.
 import { html, nf, opciones } from './ui.js';
 
-export const COLOR = { juegos: 'var(--juegos)', pantalla: 'var(--pantalla)', lectura: 'var(--lectura)', uno: '#8fa3b5' };
+export const COLOR = { juegos: 'var(--juegos)', pantalla: 'var(--pantalla)', lectura: 'var(--lectura)', uno: 'var(--t3)' };
 let tablas = false;
 export const modoTabla = (v) => { if (v !== undefined) tablas = v; return tablas; };
 
@@ -64,7 +64,7 @@ export function dispersion(puntos, { n = 12, alto = 300, ejeX, ejeY } = {}) {
 }
 // Mapa de actividad diaria. cuenta: Map(iso → n)
 export function calor(cuenta, desde, hasta, isoDe) {
-  const T = ['#212e3b', '#4d5a34', '#76853f', '#9caf46', '#c3d94e'], ini = new Date(desde); ini.setDate(ini.getDate() - ((ini.getDay() + 6) % 7));
+  const T = ['var(--f2)', ...[30, 52, 75].map((p) => `color-mix(in srgb, var(--ac) ${p}%, var(--f2))`), 'var(--ac)'], ini = new Date(desde); ini.setDate(ini.getDate() - ((ini.getDay() + 6) % 7));
   const c = [], meses = []; let col = 0, mes = -1;
   for (const d = new Date(ini); d <= hasta; d.setDate(d.getDate() + 1)) {
     const f = (d.getDay() + 6) % 7, k = isoDe(d), n = cuenta.get(k) || 0; if (f === 0 && c.length) col++;

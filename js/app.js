@@ -1,6 +1,7 @@
 // Arranque, navegación y armazón.
 import { D, cargar, alCambiar, sync, vigilar, sincronizar, local, limpiarImagenes } from './estado.js';
 import { RAMAS } from './modelo.js';
+import { aspectoDe, aplicarAspecto } from './aspecto.js';
 import { html, poner, $, ico, marca, aviso, dialogo } from './ui.js';
 import * as biblioteca from './vistas/biblioteca.js';
 import * as ficha from './vistas/ficha.js';
@@ -14,7 +15,7 @@ import { abrirAlta } from './vistas/alta.js';
 import { mostrarEntrada } from './vistas/entrada.js';
 
 const RUTAS = { biblioteca, ficha, calendario, estadisticas, deseos, tier, ajustes, completar };
-const SECCIONES = [['biblioteca', 'Biblioteca', 'biblioteca'], ['calendario', 'Calendario', 'calendario'], ['estadisticas', 'Estadísticas', 'stats'], ['deseos', 'Wishlist', 'deseos'], ['tier', 'Tier lists', 'tier']];
+export const SECCIONES = [['biblioteca', 'Biblioteca', 'biblioteca'], ['calendario', 'Calendario', 'calendario'], ['estadisticas', 'Estadísticas', 'stats'], ['deseos', 'Wishlist', 'deseos'], ['tier', 'Tier lists', 'tier']];
 const CON_RAMA = ['biblioteca', 'calendario', 'estadisticas', 'deseos'];
 
 let rama = localStorage.getItem('rama') || 'todo';
@@ -78,14 +79,17 @@ addEventListener('keydown', (e) => {
 }
 
 await cargar();
+aplicarAspecto(aspectoDe(D.config));
 alCambiar((m) => {
+  if (m === 'config' || m === 'remoto' || m === 'todo') aplicarAspecto(aspectoDe(D.config));
   const s = $('.sync'); if (s) { s.dataset.fase = sync.fase; s.title = sync.texto; s.setAttribute('aria-label', `Sincronización: ${sync.texto}`); }
   if (m === 'sin-espacio') aviso('El navegador no ha podido guardar en este dispositivo. Exporta una copia desde Ajustes.', { mal: true });
   if (vista.refrescar) vista.refrescar(m);
 });
 addEventListener('hashchange', () => navegar());
+if (!location.hash) history.replaceState(null, '', `#/${aspectoDe(D.config).inicio}`);
 navegar();
-if (D.items.length && !/ficha/.test(location.hash)) mostrarEntrada();
+if (D.items.length && aspectoDe(D.config).muro && !/ficha/.test(location.hash)) mostrarEntrada();
 vigilar();
 setTimeout(() => limpiarImagenes().catch(() => {}), 30000);
 if ('serviceWorker' in navigator && !/^(localhost|127\.)/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {});

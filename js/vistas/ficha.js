@@ -39,7 +39,7 @@ export function montar(el, [id]) {
     const numCampo = (k, t) => campo(k, t, html`data-num inputmode="decimal"`);
     poner(el, html`<div class="hero">
       <div class="fondo ${it.fondo ? '' : 'dif'}">${it.fondo ? html`<img src="${it.fondo}" alt="" referrerpolicy="no-referrer">` : it.portada ? html`<span data-img="${it.portada}"></span>` : ''}</div>
-      <div class="hero-c"><button class="b" style="width:fit-content;background:#0e141b99" data-do="volver">${ico('izq')}Volver</button>
+      <div class="hero-c"><button class="b" style="width:fit-content;background:color-mix(in srgb, var(--f0) 70%, transparent)" data-do="volver">${ico('izq')}Volver</button>
       <div class="hero-d"><button class="cara-b" data-do="portada">${cara(it)}<em>Cambiar portada</em></button><div><h1>${it.titulo}</h1>${it.tituloAlt ? html`<p class="alt">${it.tituloAlt}</p>` : ''}
       <p class="meta"><span class="tipo r-${it.rama}">${TIPOS[it.tipo].nombre}</span>${[it.anioObra, it.creadores.join(', '), it.minutos && !it.partes.length ? dur(it.minutos / 60) : null, it.paginas ? `${it.paginas} páginas` : null].filter(Boolean).map((x) => html`<span>${x}</span>`)}</p></div></div></div></div>
     <div class="accion"><div><label class="campo"><select data-c="estado" aria-label="Estado">${opciones(estadosDe(it.rama).map((e) => [e, ESTADOS[e]]), it.estado)}</select></label>

@@ -105,9 +105,10 @@ export function ultimaFecha(it) {
   for (const e of eventosDe(it)) { const f = e.fin || e.inicio || (e.anio ? `${e.anio}-00-00` : ''); if (f > m) m = f; }
   return m;
 }
+// Cuándo empezaste algo por primera vez. Sin día de inicio, manda el año apuntado antes que la fecha de fin.
 export function primeraFecha(it) {
   let m = '9999';
-  for (const e of eventosDe(it)) { const f = e.inicio || e.fin || (e.anio ? `${e.anio}-00-00` : ''); if (f && f < m) m = f; }
+  for (const e of eventosDe(it)) { const f = e.inicio || (e.anio && anioIso(e.fin) !== e.anio ? `${e.anio}-00-00` : e.fin) || ''; if (f && f < m) m = f; }
   return m === '9999' ? '' : m;
 }
 // Reparte las horas de un evento entre los meses que abarca. Devuelve [{ a, m (1-12 o null), h }].

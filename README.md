@@ -37,14 +37,33 @@ Cuenta gratuita en <https://www.themoviedb.org> y, en Settings → API, solicita
 
 Ajustes → Completar datos. Conviene hacerlo después de poner la clave de TMDB.
 
-### 7. Steam (opcional)
+### 7. IGDB y Steam, para videojuegos (opcional)
 
-Añade precios, horas jugadas y logros. Necesita una cuenta gratuita de Cloudflare.
+IGDB trae portada, estudio, saga y año de casi cualquier juego, sea de PlayStation, Nintendo, móvil o PC. Steam añade precios, horas y logros. Los dos pasan por un intermediario tuyo en Cloudflare, con cuenta gratuita. Puedes poner solo uno.
+
+**Claves de IGDB**, con tu cuenta de Twitch:
+
+1. Activa la verificación en dos pasos en <https://www.twitch.tv/settings/security>. IGDB la exige.
+2. En <https://dev.twitch.tv/console/apps/create> registra una aplicación. Nombre: uno cualquiera que no esté cogido. URL de redireccionamiento de OAuth: `http://localhost`. Categoría: la que quieras. Tipo de cliente: **Confidencial**.
+3. Entra en «Administrar» y copia el «Id. de cliente». Pulsa «Nuevo secreto» y copia el secreto.
+
+**Intermediario:**
 
 1. En <https://dash.cloudflare.com>, Workers & Pages → Create → Worker. Ponle `trackteca` y despliégalo.
 2. «Edit code», sustituye todo por el contenido de `intermediario/worker.js` y despliega otra vez.
-3. En Settings → Variables and Secrets añade como **Secret**: `CLAVE` (una contraseña inventada y larga), `STEAM_KEY` (la de <https://steamcommunity.com/dev/apikey>) y `STEAM_ID` (tu SteamID64).
-4. En Trackteca → Ajustes → Catálogos → Steam, escribe la dirección del Worker y la misma `CLAVE`.
+3. En Settings → Variables and Secrets añade como **Secret**:
+   - `CLAVE`: una contraseña inventada y larga.
+   - `TWITCH_ID` y `TWITCH_SECRET`: los dos datos de Twitch.
+   - `STEAM_KEY` (la de <https://steamcommunity.com/dev/apikey>) y `STEAM_ID` (tu SteamID64), solo si quieres Steam.
+4. En Trackteca → Ajustes → Catálogos → «Videojuegos con IGDB y Steam», escribe la dirección del Worker y la misma `CLAVE`. Pulsa «Comprobar y guardar»: te dirá si IGDB responde.
+
+Después, en Completar datos aparece «Repasar con IGDB» para los juegos que ya completaste con Wikipedia. Si algún día cambias los secretos o el código del Worker, vuelve a pulsar «Comprobar y guardar».
+
+## Cambiar el aspecto
+
+En Ajustes → Aspecto eliges tema (o que siga el claro u oscuro del sistema), color de acento, letra, esquinas,
+tamaño de las portadas, qué se lee debajo, qué sección se abre primero y si quieres el muro de entrada. Se guarda
+con tus datos y llega a todos tus dispositivos. Los temas están en `js/aspecto.js`: para añadir otro, copia una línea.
 
 ## Si algo falla
 
@@ -56,4 +75,4 @@ Añade precios, horas jugadas y logros. Necesita una cuenta gratuita de Cloudfla
 
 No hay dependencias ni compilación. `node servidor.mjs` la abre en <http://localhost:5600> y `npm test` pasa las pruebas. Para actualizar la versión publicada, sube los archivos cambiados al repositorio.
 
-Datos e imágenes de TMDB, Wikipedia y Wikidata, TVMaze, AniList, Open Library y Steam. Este producto usa la API de TMDB, pero no está avalado ni certificado por TMDB.
+Datos e imágenes de TMDB, IGDB, Wikipedia y Wikidata, TVMaze, AniList, Open Library y Steam. Este producto usa la API de TMDB, pero no está avalado ni certificado por TMDB.
