@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Trackteca</title>
+<meta name="description" content="Registro personal de videojuegos, pantalla y lectura.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0e141b">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https: data: blob:; connect-src 'self' https:; object-src 'none'; base-uri 'none'">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="iconos/icono.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="barra" id="barra"></header>
+<main id="vista" tabindex="-1"></main>
+<nav class="pestanas" id="pestanas" aria-label="Secciones"></nav>
+<div id="entrada" hidden></div>
+<div id="avisos" role="status" aria-live="polite"></div>
+<noscript>Trackteca necesita JavaScript.</noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

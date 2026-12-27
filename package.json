@@ -1,0 +1,9 @@
+{
+  "name": "trackteca",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test pruebas/*.test.mjs",
+    "start": "node servidor.mjs"
+  }
+}
